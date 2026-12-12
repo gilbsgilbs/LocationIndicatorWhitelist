@@ -56,5 +56,6 @@ class IndicatorWhitelistHook : XposedModule() {
                 isWhitelisted
             }
         }
+        log(Log.INFO, TAG, "Hooked AppOpsControllerImpl.getActiveAppOps().")
     }
 }
