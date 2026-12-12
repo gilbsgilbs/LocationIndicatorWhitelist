@@ -3,12 +3,18 @@
 This Xposed module prevents selected packages from showing the privacy indicators in the status
 bar: location, camera and microphone. Each indicator has its own whitelist.
 
+### Requirements
+
+- Android 13 or later
+- An Xposed framework that supports the libxposed API 101 or later
+
 ### How
 
-- Install an Xposed framework that supports the libxposed API 101 or later, on Android 13 or later
-- Install and enable this module
+- Install and enable this module (its scope is System UI)
 - Open the app, pick an indicator tab and select the packages you want to whitelist
 - Reboot
+
+Whitelists from version 1.x are not kept: select your packages again after updating.
 
 ### Why
 
@@ -24,14 +30,13 @@ bar: location, camera and microphone. Each indicator has its own whitelist.
 
 ### Caveats
 
-- Currently only tested on OnePlus 8 (instantnoodle) running LineageOS 20. Please note that I do not
-  plan on adding support for all ROMs and devices, and I might not even read or respond to issues
+- Currently only tested on Fairphone 6 running LineageOS 24. Please note that I do not plan on
+  adding support for all ROMs and devices, and I might not even read or respond to issues
   requesting new supports. However, I'll gladly review PRs adding support for new ROMs or
   devices.
-- The current hook is very weak and dirty. I would have preferred hooking into the core framework
-  directly, but none of my attempts were successful. I had to hook into SystemUI instead. If you
-  find a way to hook into android framework directly, please let me know. Here's a sneak peek of my
-  unsuccessful hook attempts:
+- The module hooks a SystemUI internal (`AppOpsControllerImpl.getActiveAppOps()`), so modified ROMs
+  and Android updates may break it. Hooking the core framework would be sturdier, but these
+  attempts failed. Ideas are welcome:
   - `android.permission.PermissionUsageHelper` => `shouldShowLocationIndicator`
   - `android.provider.DeviceConfig` => `get/setBoolean("location_indicators_enabled")`
   - `android.permission.PermissionManager` => `getIndicatorExemptedPackages`
