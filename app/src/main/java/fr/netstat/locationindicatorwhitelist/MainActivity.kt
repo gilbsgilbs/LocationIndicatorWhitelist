@@ -17,6 +17,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.isVisible
 import com.google.android.material.tabs.TabLayout
 import io.github.libxposed.service.XposedService
+import kotlin.concurrent.thread
 
 private data class Pkg(val packageName: String, val appName: String) {
     override fun toString() = if (appName == packageName) appName else "$appName ($packageName)"
@@ -36,25 +37,26 @@ class MainActivity : AppCompatActivity() {
     private var currentSearch = ""
     private var indicator = Indicator.LOCATION
     private var prefs: SharedPreferences? = null
+    private var packages: List<Pkg>? = null
 
     @SuppressLint("QueryPermissionsNeeded")
-    private fun getInstalledPackagesInfo(flags: Long = 0) =
-        packageManager.getInstalledPackages(PackageManager.PackageInfoFlags.of(flags))
-
-    private fun getApplicationInfo(packageName: String, flags: Long = 0) =
-        packageManager.getApplicationInfo(packageName, PackageManager.ApplicationInfoFlags.of(flags))
-
-    private fun getInstalledPackages(flags: Long = 0) =
-        getInstalledPackagesInfo(flags).map { packageInfo ->
-            val packageName = packageInfo.packageName
-            val appInfo = getApplicationInfo(packageName)
-            val appName = packageManager.getApplicationLabel(appInfo) as String
-            Pkg(packageName, appName)
+    private fun loadInstalledPackages() =
+        packageManager.getInstalledPackages(PackageManager.PackageInfoFlags.of(0)).map { packageInfo ->
+            val appName = packageInfo.applicationInfo?.loadLabel(packageManager)?.toString()
+            Pkg(packageInfo.packageName, appName ?: packageInfo.packageName)
         }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.main_activity)
+
+        thread {
+            val loaded = loadInstalledPackages()
+            runOnUiThread {
+                packages = loaded
+                updatePackagesListView()
+            }
+        }
 
         val tabs = findViewById<TabLayout>(R.id.indicator_tabs)
         for (indicator in Indicator.entries) {
@@ -94,7 +96,8 @@ class MainActivity : AppCompatActivity() {
         findViewById<TextView>(R.id.service_unavailable).isVisible = prefs == null
         findViewById<TabLayout>(R.id.indicator_tabs).isVisible = prefs != null
         listView.isVisible = prefs != null
-        if (prefs == null) {
+        val packages = packages
+        if (prefs == null || packages == null) {
             return
         }
 
@@ -103,9 +106,8 @@ class MainActivity : AppCompatActivity() {
 
         val currentSearch = currentSearch.lowercase()
         val packageList =
-            getInstalledPackages()
+            packages
                 .filter { pkg ->
-                    Log.d(TAG, "current search: $currentSearch")
                     currentSearch == "" ||
                         pkg.appName.lowercase().contains(currentSearch) ||
                         pkg.packageName.lowercase().contains(currentSearch)
