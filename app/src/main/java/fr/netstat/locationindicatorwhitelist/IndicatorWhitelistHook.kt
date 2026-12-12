@@ -8,7 +8,7 @@ import io.github.libxposed.api.XposedModuleInterface.PackageReadyParam
 
 class IndicatorWhitelistHook : XposedModule() {
     companion object {
-        private const val TAG = "LocationIndicatorWhitelist"
+        private const val TAG = "IndicatorsWhitelist"
 
         /** Maps app op names to the SystemUI `PrivacyType` name of the indicator they trigger. */
         private val OP_PRIVACY_TYPES = mapOf(

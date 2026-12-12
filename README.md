@@ -1,19 +1,19 @@
-## Location Indicator Whitelist
+## Indicators Whitelist
 
-This LSPosed module is supposed to prevent selected packages from spamming the annoying location
-notification dot.
+This Xposed module prevents selected packages from showing the privacy indicators in the status
+bar: location, camera and microphone. Each indicator has its own whitelist.
 
 ### How
 
-- Install Magisk/Riru/LSPosed
+- Install an Xposed framework that supports the libxposed API 101 or later, on Android 13 or later
 - Install and enable this module
-- Open the main activity and select the packages you want to whitelist
+- Open the app, pick an indicator tab and select the packages you want to whitelist
 - Reboot
 
 ### Why
 
-- Some apps do access the location in background for legitimate reasons, and the user may not want
-  to be interrupted because of that.
+- Some apps do access the location, camera or microphone in background for legitimate reasons, and
+  the user may not want to be interrupted because of that.
 - Some location providers packages aren't whitelisted by ROMs.
 - The "Status bar location indicator" switch in developer options has a lot of drawbacks:
   - It disables **all** notifications when the user might actually find the notification dot useful
