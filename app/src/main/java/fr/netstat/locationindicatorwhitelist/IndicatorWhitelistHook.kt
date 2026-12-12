@@ -29,7 +29,7 @@ class IndicatorWhitelistHook : IXposedHookLoadPackage {
                         override fun afterHookedMethod(param: MethodHookParam) {
                             val result = param.result as ArrayList<*>
                             val filteredResult = result.filter { appOpItem ->
-                                val packageName = (appOpItem::class.java.getField("mPackageName").get(appOpItem)) as String
+                                val packageName = XposedHelpers.getObjectField(appOpItem, "mPackageName") as String
                                 val whitelist = Preferences.getWhitelist()
                                 val isWhitelisted = whitelist.contains(packageName)
                                 xLogDebug("$packageName is active.")
