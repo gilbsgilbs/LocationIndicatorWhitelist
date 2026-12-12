@@ -2,8 +2,8 @@ package fr.netstat.locationindicatorwhitelist
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.content.SharedPreferences
 import android.content.pm.PackageManager
-import android.os.Build
 import android.os.Bundle
 import android.util.Log
 import android.view.Menu
@@ -12,10 +12,23 @@ import android.view.inputmethod.InputMethodManager
 import android.widget.ArrayAdapter
 import android.widget.ListView
 import android.widget.SearchView
+import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.isVisible
+import com.google.android.material.tabs.TabLayout
+import io.github.libxposed.service.XposedService
+import kotlin.concurrent.thread
 
 private data class Pkg(val packageName: String, val appName: String) {
     override fun toString() = if (appName == packageName) appName else "$appName ($packageName)"
+}
+
+private enum class Indicator(val privacyType: String, val label: Int) {
+    LOCATION("TYPE_LOCATION", R.string.indicator_location),
+    CAMERA("TYPE_CAMERA", R.string.indicator_camera),
+    MICROPHONE("TYPE_MICROPHONE", R.string.indicator_microphone),
 }
 
 class MainActivity : AppCompatActivity() {
@@ -24,52 +37,85 @@ class MainActivity : AppCompatActivity() {
     }
 
     private var currentSearch = ""
+    private var indicator = Indicator.LOCATION
+    private var prefs: SharedPreferences? = null
+    private var packages: List<Pkg>? = null
 
     @SuppressLint("QueryPermissionsNeeded")
-    private fun getInstalledPackagesInfo(flags: Long = 0) =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            packageManager.getInstalledPackages(
-                PackageManager.PackageInfoFlags.of(flags),
-            )
-        } else {
-            @Suppress("DEPRECATION")
-            packageManager.getInstalledPackages(flags.toInt())
-        }
-
-    private fun getApplicationInfo(packageName: String, flags: Long = 0) =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            packageManager.getApplicationInfo(
-                packageName,
-                PackageManager.ApplicationInfoFlags.of(flags),
-            )
-        } else {
-            @Suppress("DEPRECATION")
-            packageManager.getApplicationInfo(packageName, flags.toInt())
-        }
-
-    private fun getInstalledPackages(flags: Long = 0) =
-        getInstalledPackagesInfo(flags).map { packageInfo ->
-            val packageName = packageInfo.packageName
-            val appInfo = getApplicationInfo(packageName)
-            val appName = packageManager.getApplicationLabel(appInfo) as String
-            Pkg(packageName, appName)
+    private fun loadInstalledPackages() =
+        packageManager.getInstalledPackages(PackageManager.PackageInfoFlags.of(0)).map { packageInfo ->
+            val appName = packageInfo.applicationInfo?.loadLabel(packageManager)?.toString()
+            Pkg(packageInfo.packageName, appName ?: packageInfo.packageName)
         }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.main_activity)
+
+        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.root)) { view, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+            insets
+        }
+
+        thread {
+            val loaded = loadInstalledPackages()
+            runOnUiThread {
+                packages = loaded
+                updatePackagesListView()
+            }
+        }
+
+        val tabs = findViewById<TabLayout>(R.id.indicator_tabs)
+        for (indicator in Indicator.entries) {
+            tabs.addTab(tabs.newTab().setText(indicator.label))
+        }
+        tabs.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
+            override fun onTabSelected(tab: TabLayout.Tab) {
+                indicator = Indicator.entries[tab.position]
+                updatePackagesListView()
+            }
+
+            override fun onTabUnselected(tab: TabLayout.Tab) {}
+
+            override fun onTabReselected(tab: TabLayout.Tab) {}
+        })
+    }
+
+    override fun onStart() {
+        super.onStart()
+        App.onServiceChanged = { service -> runOnUiThread { onServiceChanged(service) } }
+        onServiceChanged(App.service)
+    }
+
+    override fun onStop() {
+        App.onServiceChanged = null
+        super.onStop()
+    }
+
+    private fun onServiceChanged(service: XposedService?) {
+        prefs = service?.getRemotePreferences(Preferences.GROUP)
         updatePackagesListView()
     }
 
     private fun updatePackagesListView() {
-        val whitelist = Preferences.getWhitelist(this)
+        val prefs = prefs
+        val listView = findViewById<ListView>(R.id.packages_list_view)
+        findViewById<TextView>(R.id.service_unavailable).isVisible = prefs == null
+        findViewById<TabLayout>(R.id.indicator_tabs).isVisible = prefs != null
+        listView.isVisible = prefs != null
+        val packages = packages
+        if (prefs == null || packages == null) {
+            return
+        }
+
+        val whitelist = Preferences.getWhitelist(prefs, indicator.privacyType)
         Log.d(TAG, "whitelist: ${whitelist.joinToString()}")
 
         val currentSearch = currentSearch.lowercase()
         val packageList =
-            getInstalledPackages()
+            packages
                 .filter { pkg ->
-                    Log.d(TAG, "current search: $currentSearch")
                     currentSearch == "" ||
                         pkg.appName.lowercase().contains(currentSearch) ||
                         pkg.packageName.lowercase().contains(currentSearch)
@@ -87,7 +133,6 @@ class MainActivity : AppCompatActivity() {
                 android.R.layout.simple_list_item_multiple_choice,
                 packageList,
             )
-        val listView = findViewById<ListView>(R.id.packages_list_view)
         listView.adapter = adapter
         listView.choiceMode = ListView.CHOICE_MODE_MULTIPLE
         for (idx in 0 until adapter.count) {
@@ -96,11 +141,7 @@ class MainActivity : AppCompatActivity() {
         }
         listView.setOnItemClickListener { _, _, position, _ ->
             val packageName = adapter.getItem(position)!!.packageName
-            if (listView.isItemChecked(position)) {
-                Preferences.addToWhitelist(this, packageName)
-            } else {
-                Preferences.removeFromWhitelist(this, packageName)
-            }
+            Preferences.setWhitelisted(prefs, indicator.privacyType, packageName, listView.isItemChecked(position))
         }
     }
 

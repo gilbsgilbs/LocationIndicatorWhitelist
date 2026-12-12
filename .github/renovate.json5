@@ -1,8 +1,22 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": [
-    "config:base",
+    "config:recommended",
   ],
   "automerge": true,
   "automergeType": "branch",
+  "packageRules": [
+    {
+      // AGP releases require recent Gradle versions, and recent Gradle versions drop older AGP releases.
+      "matchManagers": ["gradle-wrapper"],
+      "groupName": "Gradle and AGP",
+      "separateMajorMinor": false,
+    },
+    {
+      "matchManagers": ["gradle"],
+      "matchDepNames": ["com.android.application"],
+      "groupName": "Gradle and AGP",
+      "separateMajorMinor": false,
+    },
+  ],
 }

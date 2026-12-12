@@ -16,7 +16,7 @@ jobs:
           distribution: 'temurin'
           java-version: '25'
       - uses: android-actions/setup-android@v4
-      - run: ./gradlew --no-daemon assemble
+      - run: ./gradlew --no-daemon assemble lint
       - uses: actions/upload-artifact@v7
         with:
           name: apks

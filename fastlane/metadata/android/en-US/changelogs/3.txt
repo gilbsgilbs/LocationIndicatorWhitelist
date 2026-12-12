@@ -1,0 +1,4 @@
+* Hide the camera and microphone indicators too, with one whitelist per indicator.
+* Renamed to Indicators Whitelist, with a new icon.
+* Requires Android 13 or later and an Xposed framework that supports the libxposed API 101 or later.
+* Whitelists from 1.x are not kept: select your apps again after updating.

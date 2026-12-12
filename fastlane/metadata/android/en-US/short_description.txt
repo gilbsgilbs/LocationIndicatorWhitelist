@@ -1,1 +1,1 @@
-prevent apps from spamming the annoying location notification dot on Android 12+
+hide the status bar privacy indicators for selected apps on Android 13+

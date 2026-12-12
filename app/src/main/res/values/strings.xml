@@ -1,4 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Location Indicator Whitelist</string>
+    <string name="app_name">Indicators Whitelist</string>
+    <string name="module_description">Prevent packages from triggering the privacy indicators in the status bar</string>
+    <string name="indicator_location">Location</string>
+    <string name="indicator_camera">Camera</string>
+    <string name="indicator_microphone">Microphone</string>
+    <string name="service_unavailable">Xposed service unavailable. Enable this module in an Xposed framework that supports API 101 or later.</string>
 </resources>
