@@ -2,6 +2,7 @@ package fr.netstat.locationindicatorwhitelist
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -12,7 +13,10 @@ import android.view.inputmethod.InputMethodManager
 import android.widget.ArrayAdapter
 import android.widget.ListView
 import android.widget.SearchView
+import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.isVisible
+import io.github.libxposed.service.XposedService
 
 private data class Pkg(val packageName: String, val appName: String) {
     override fun toString() = if (appName == packageName) appName else "$appName ($packageName)"
@@ -24,6 +28,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private var currentSearch = ""
+    private var prefs: SharedPreferences? = null
 
     @SuppressLint("QueryPermissionsNeeded")
     private fun getInstalledPackagesInfo(flags: Long = 0) =
@@ -58,11 +63,34 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.main_activity)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        App.onServiceChanged = { service -> runOnUiThread { onServiceChanged(service) } }
+        onServiceChanged(App.service)
+    }
+
+    override fun onStop() {
+        App.onServiceChanged = null
+        super.onStop()
+    }
+
+    private fun onServiceChanged(service: XposedService?) {
+        prefs = service?.getRemotePreferences(Preferences.GROUP)
         updatePackagesListView()
     }
 
     private fun updatePackagesListView() {
-        val whitelist = Preferences.getWhitelist(this)
+        val prefs = prefs
+        val listView = findViewById<ListView>(R.id.packages_list_view)
+        findViewById<TextView>(R.id.service_unavailable).isVisible = prefs == null
+        listView.isVisible = prefs != null
+        if (prefs == null) {
+            return
+        }
+
+        val whitelist = Preferences.getWhitelist(prefs)
         Log.d(TAG, "whitelist: ${whitelist.joinToString()}")
 
         val currentSearch = currentSearch.lowercase()
@@ -87,7 +115,6 @@ class MainActivity : AppCompatActivity() {
                 android.R.layout.simple_list_item_multiple_choice,
                 packageList,
             )
-        val listView = findViewById<ListView>(R.id.packages_list_view)
         listView.adapter = adapter
         listView.choiceMode = ListView.CHOICE_MODE_MULTIPLE
         for (idx in 0 until adapter.count) {
@@ -97,9 +124,9 @@ class MainActivity : AppCompatActivity() {
         listView.setOnItemClickListener { _, _, position, _ ->
             val packageName = adapter.getItem(position)!!.packageName
             if (listView.isItemChecked(position)) {
-                Preferences.addToWhitelist(this, packageName)
+                Preferences.addToWhitelist(prefs, packageName)
             } else {
-                Preferences.removeFromWhitelist(this, packageName)
+                Preferences.removeFromWhitelist(prefs, packageName)
             }
         }
     }

@@ -1,48 +1,44 @@
 package fr.netstat.locationindicatorwhitelist
 
-import de.robv.android.xposed.IXposedHookLoadPackage
-import de.robv.android.xposed.XC_MethodHook
-import de.robv.android.xposed.XposedBridge
-import de.robv.android.xposed.XposedHelpers
-import de.robv.android.xposed.callbacks.XC_LoadPackage.LoadPackageParam
+import android.util.Log
+import io.github.libxposed.api.XposedModule
+import io.github.libxposed.api.XposedModuleInterface.PackageReadyParam
 
-fun xLog(msg: String) {
-    XposedBridge.log("(LocationIndicatorWhitelist) $msg")
-}
-
-fun xLogDebug(msg: String) {
-    if (BuildConfig.DEBUG) {
-        xLog(msg)
+class IndicatorWhitelistHook : XposedModule() {
+    companion object {
+        private const val TAG = "LocationIndicatorWhitelist"
     }
-}
 
-class IndicatorWhitelistHook : IXposedHookLoadPackage {
-    override fun handleLoadPackage(loadedPackage: LoadPackageParam) {
-        when (loadedPackage.packageName) {
-            "com.android.systemui" -> {
-                XposedHelpers.findAndHookMethod(
-                    "com.android.systemui.appops.AppOpsControllerImpl",
-                    loadedPackage.classLoader,
-                    "getActiveAppOps",
-                    Boolean::class.javaPrimitiveType, // showPaused
-                    object : XC_MethodHook() {
-                        override fun afterHookedMethod(param: MethodHookParam) {
-                            val result = param.result as ArrayList<*>
-                            val filteredResult = result.filter { appOpItem ->
-                                val packageName = XposedHelpers.getObjectField(appOpItem, "mPackageName") as String
-                                val whitelist = Preferences.getWhitelist()
-                                val isWhitelisted = whitelist.contains(packageName)
-                                xLogDebug("$packageName is active.")
-                                xLogDebug("whitelist: ${whitelist.joinToString()}.")
-                                if (isWhitelisted) {
-                                    xLogDebug("$packageName is whitelisted, filtering it out.")
-                                }
-                                !isWhitelisted
-                            }.toCollection(ArrayList())
-                            param.setResult(filteredResult)
-                        }
-                    },
-                )
+    private fun logDebug(msg: String) {
+        if (BuildConfig.DEBUG) {
+            log(Log.DEBUG, TAG, msg)
+        }
+    }
+
+    override fun onPackageReady(param: PackageReadyParam) {
+        if (param.packageName != "com.android.systemui" || !param.isFirstPackage) {
+            return
+        }
+
+        val prefs = getRemotePreferences(Preferences.GROUP)
+        val classLoader = param.classLoader
+        val packageNameField = classLoader.loadClass("com.android.systemui.appops.AppOpItem")
+            .getDeclaredField("mPackageName")
+            .apply { isAccessible = true }
+        val getActiveAppOps = classLoader.loadClass("com.android.systemui.appops.AppOpsControllerImpl")
+            .getDeclaredMethod("getActiveAppOps", Boolean::class.javaPrimitiveType) // showPaused
+
+        hook(getActiveAppOps).intercept { chain ->
+            val whitelist = Preferences.getWhitelist(prefs)
+            logDebug("whitelist: ${whitelist.joinToString()}.")
+            (chain.proceed() as List<*>).filterNot { appOpItem ->
+                val packageName = packageNameField.get(appOpItem) as String
+                val isWhitelisted = whitelist.contains(packageName)
+                logDebug("$packageName is active.")
+                if (isWhitelisted) {
+                    logDebug("$packageName is whitelisted, filtering it out.")
+                }
+                isWhitelisted
             }
         }
     }

@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Location Indicator Whitelist</string>
+    <string name="module_description">Prevent packages to trigger the location indicator in status bar</string>
+    <string name="service_unavailable">Xposed service unavailable. Enable this module in an Xposed framework that supports API 101 or later.</string>
 </resources>
