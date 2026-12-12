@@ -2,42 +2,33 @@ package fr.netstat.locationindicatorwhitelist
 
 import android.content.SharedPreferences
 import android.util.Log
+import androidx.core.content.edit
 
 class Preferences {
     companion object {
         private val TAG = Preferences::class.qualifiedName
         const val GROUP = "whitelist"
-        private const val PREF_KEY_WHITELIST = "whitelist"
 
         private const val WHITELIST_DELIMITER = ";"
 
-        fun getWhitelist(prefs: SharedPreferences): MutableSet<String> {
-            val whitelistStr = prefs.getString(PREF_KEY_WHITELIST, null) ?: return mutableSetOf()
+        /** Returns the packages hidden from the indicator of [privacyType], a SystemUI `PrivacyType` name. */
+        fun getWhitelist(prefs: SharedPreferences, privacyType: String): MutableSet<String> {
+            val whitelistStr = prefs.getString(privacyType, null) ?: return mutableSetOf()
             return whitelistStr.split(WHITELIST_DELIMITER).filterNot { it.isEmpty() }.toMutableSet()
         }
 
         @Synchronized
-        fun addToWhitelist(prefs: SharedPreferences, packageName: String) {
-            Log.d(TAG, "adding $packageName to whitelist.")
+        fun setWhitelisted(prefs: SharedPreferences, privacyType: String, packageName: String, whitelisted: Boolean) {
+            Log.d(TAG, "setting $packageName whitelisted=$whitelisted for $privacyType.")
 
-            val whitelist = getWhitelist(prefs)
-            whitelist.add(packageName)
+            val whitelist = getWhitelist(prefs, privacyType)
+            if (whitelisted) {
+                whitelist.add(packageName)
+            } else {
+                whitelist.remove(packageName)
+            }
 
-            val prefsEditor = prefs.edit()
-            prefsEditor.putString(PREF_KEY_WHITELIST, whitelist.joinToString(WHITELIST_DELIMITER))
-            prefsEditor.apply()
-        }
-
-        @Synchronized
-        fun removeFromWhitelist(prefs: SharedPreferences, packageName: String) {
-            Log.d(TAG, "removing $packageName to whitelist.")
-
-            val whitelist = getWhitelist(prefs)
-            whitelist.remove(packageName)
-
-            val prefsEditor = prefs.edit()
-            prefsEditor.putString(PREF_KEY_WHITELIST, whitelist.joinToString(WHITELIST_DELIMITER))
-            prefsEditor.apply()
+            prefs.edit { putString(privacyType, whitelist.joinToString(WHITELIST_DELIMITER)) }
         }
     }
 }
